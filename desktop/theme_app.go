@@ -371,7 +371,7 @@ func (a *App) desktopAppearanceLocked() (themeMode, baseStyle string) {
 		case "glacier":
 			baseStyle = "slate"
 		default:
-			baseStyle = "graphite"
+			baseStyle = "slate"
 		}
 	}
 	return themeMode, baseStyle

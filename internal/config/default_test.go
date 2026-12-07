@@ -48,7 +48,7 @@ func TestDefaultDesktopAppearanceAutoGraphite(t *testing.T) {
 		t.Fatalf("default desktop theme = %q, want auto", got)
 	}
 	if got := cfg.DesktopThemeStyle(); got != "" {
-		t.Fatalf("default desktop theme style = %q, want empty so frontend resolves graphite", got)
+		t.Fatalf("default desktop theme style = %q, want empty so the desktop shell resolves slate", got)
 	}
 	if got := cfg.DesktopTerminalTheme(); got != "auto" {
 		t.Fatalf("default desktop terminal theme = %q, want auto", got)

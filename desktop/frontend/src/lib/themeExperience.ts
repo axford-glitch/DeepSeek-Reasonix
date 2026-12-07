@@ -14,7 +14,7 @@ import {
   themePackKind,
   type ThemePackView,
 } from "./themePack";
-import { applyTheme, isThemeStyle, type Theme, type ThemeStyle } from "./theme";
+import { applyTheme, DEFAULT_THEME_STYLE, isThemeStyle, type Theme, type ThemeStyle } from "./theme";
 
 export type ThemeExperienceView = {
   themeMode: Theme | string;
@@ -46,7 +46,7 @@ export function getCachedThemeExperience(): ThemeExperienceView | null {
  */
 export function configuredBaseStyleForSync(view: ThemeExperienceView): ThemeStyle | null {
   if (view.activePack) return null;
-  return (isThemeStyle(view.baseStyle) ? view.baseStyle : "graphite") as ThemeStyle;
+  return (isThemeStyle(view.baseStyle) ? view.baseStyle : DEFAULT_THEME_STYLE) as ThemeStyle;
 }
 
 export async function loadThemeExperience(): Promise<ThemeExperienceView> {
@@ -69,7 +69,7 @@ export async function loadThemeExperience(): Promise<ThemeExperienceView> {
 
   // Partial test mocks and older shells may only expose Settings + GetActiveThemePack.
   let themeMode: Theme = "auto";
-  let baseStyle: ThemeStyle = "graphite";
+  let baseStyle: ThemeStyle = DEFAULT_THEME_STYLE;
   try {
     const settingsApi = app as typeof app & {
       DesktopStartupSettings?: () => Promise<{ desktopTheme?: string; desktopThemeStyle?: string }>;
@@ -83,7 +83,7 @@ export async function loadThemeExperience(): Promise<ThemeExperienceView> {
           : null;
     if (settings) {
       themeMode = (settings.desktopTheme as Theme) || "auto";
-      baseStyle = (isThemeStyle(settings.desktopThemeStyle) ? settings.desktopThemeStyle : "graphite") as ThemeStyle;
+      baseStyle = (isThemeStyle(settings.desktopThemeStyle) ? settings.desktopThemeStyle : DEFAULT_THEME_STYLE) as ThemeStyle;
     }
   } catch {
     // Keep defaults.
@@ -114,7 +114,7 @@ export async function loadThemeExperience(): Promise<ThemeExperienceView> {
 
 function normalizeExperience(view: ThemeExperienceView): ThemeExperienceView {
   const themeMode = view.themeMode === "light" || view.themeMode === "dark" || view.themeMode === "auto" ? view.themeMode : "auto";
-  const baseStyle = isThemeStyle(view.baseStyle) ? view.baseStyle : "graphite";
+  const baseStyle = isThemeStyle(view.baseStyle) ? view.baseStyle : DEFAULT_THEME_STYLE;
   const effectiveStyle = isThemeStyle(view.effectiveStyle) ? view.effectiveStyle : baseStyle;
   return {
     themeMode,
@@ -129,7 +129,7 @@ function normalizeExperience(view: ThemeExperienceView): ThemeExperienceView {
 /** Apply a loaded experience to the live DOM (no network). */
 export function applyExperienceToDOM(view: ThemeExperienceView): void {
   const theme = (view.themeMode === "light" || view.themeMode === "dark" || view.themeMode === "auto" ? view.themeMode : "auto") as Theme;
-  const base = (isThemeStyle(view.baseStyle) ? view.baseStyle : "graphite") as ThemeStyle;
+  const base = (isThemeStyle(view.baseStyle) ? view.baseStyle : DEFAULT_THEME_STYLE) as ThemeStyle;
   setBaseAppearance(theme, base);
   if (!view.activePack) {
     clearThemePack();
@@ -197,7 +197,7 @@ export async function restoreGraphiteAppearance(): Promise<ThemeExperienceView> 
 }
 
 export async function setThemeMode(mode: Theme): Promise<ThemeExperienceView> {
-  const base = (isThemeStyle(experienceCache?.baseStyle) ? experienceCache!.baseStyle : "graphite") as ThemeStyle;
+  const base = (isThemeStyle(experienceCache?.baseStyle) ? experienceCache!.baseStyle : DEFAULT_THEME_STYLE) as ThemeStyle;
   await app.SetDesktopAppearance(mode, base);
   const view = await loadThemeExperience();
   // Theme mode is independent of pack — re-apply pack on top.
@@ -256,7 +256,7 @@ export function groupThemePacks(packs: ThemePackView[]): {
 export function selectionFromPack(pack: ThemePackView): ThemeSelection {
   const k = themePackKind(pack);
   if (k === "base") {
-    return { kind: "base", id: (isThemeStyle(pack.id) ? pack.id : "graphite") as ThemeStyle, pack };
+    return { kind: "base", id: (isThemeStyle(pack.id) ? pack.id : DEFAULT_THEME_STYLE) as ThemeStyle, pack };
   }
   return { kind: k, id: pack.id, pack };
 }

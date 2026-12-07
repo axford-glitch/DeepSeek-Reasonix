@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Activity,
   ChartNoAxesColumn,
   Bot,
   Box,
@@ -9,9 +8,7 @@ import {
   Globe,
   HardDrive,
   Info,
-  Keyboard,
   LockKeyhole,
-  Network,
   Package,
   Palette,
   Plug,
@@ -21,7 +18,6 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
-  Webhook,
   X,
 } from "lucide-react";
 import { useT, type DictKey } from "../lib/i18n";
@@ -29,7 +25,7 @@ import type { SettingsTab } from "../lib/types";
 
 export const SETTINGS_NAV_TABS: SettingsTab[] = [
   "general", "bots", "models", "providers", "model-stats", "mcp", "remote", "skills", "subagents", "plugins", "memory",
-  "hooks", "diagnostics", "shortcuts", "permissions", "sandbox", "network", "browser", "appearance", "storage", "updates",
+  "permissions", "sandbox", "browser", "appearance", "storage", "updates",
 ];
 
 const SETTINGS_TAB_GROUPS: { labelKey: DictKey; tabs: SettingsTab[] }[] = [
@@ -38,9 +34,8 @@ const SETTINGS_TAB_GROUPS: { labelKey: DictKey; tabs: SettingsTab[] }[] = [
   { labelKey: "settings.navGroup.connections", tabs: ["bots", "mcp", "remote"] },
   { labelKey: "settings.navGroup.capabilities", tabs: ["skills", "subagents", "plugins"] },
   { labelKey: "settings.navGroup.context", tabs: ["memory"] },
-  { labelKey: "settings.navGroup.automation", tabs: ["hooks", "diagnostics"] },
-  { labelKey: "settings.navGroup.security", tabs: ["permissions", "sandbox", "network", "browser"] },
-  { labelKey: "settings.navGroup.application", tabs: ["appearance", "shortcuts", "storage", "updates"] },
+  { labelKey: "settings.navGroup.security", tabs: ["permissions", "sandbox", "browser"] },
+  { labelKey: "settings.navGroup.application", tabs: ["appearance", "storage", "updates"] },
 ];
 
 export type SettingsNavigationItem = {
@@ -141,12 +136,13 @@ function settingsTabIcon(id: SettingsTab): ReactNode {
     case "subagents": return <Users {...props} />;
     case "plugins": return <Package {...props} />;
     case "memory": return <Database {...props} />;
-    case "hooks": return <Webhook {...props} />;
-    case "diagnostics": return <Activity {...props} />;
-    case "shortcuts": return <Keyboard {...props} />;
+    case "hooks":
+    case "diagnostics":
+    case "shortcuts":
+    case "network":
+      return null;
     case "permissions": return <ShieldCheck {...props} />;
     case "sandbox": return <LockKeyhole {...props} />;
-    case "network": return <Network {...props} />;
     case "appearance": return <Palette {...props} />;
     case "storage": return <HardDrive {...props} />;
     case "browser": return <Globe {...props} />;

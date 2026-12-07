@@ -403,7 +403,7 @@ func (c *Config) DesktopCurrency() string {
 }
 
 // DesktopTheme normalizes desktop.theme. New desktop users default to the OS
-// automatic graphite product look; an explicit auto/light/dark is preserved.
+// automatic slate product look; an explicit auto/light/dark is preserved.
 func (c *Config) DesktopTheme() string {
 	switch strings.ToLower(strings.TrimSpace(c.Desktop.Theme)) {
 	case "auto":
@@ -417,8 +417,8 @@ func (c *Config) DesktopTheme() string {
 	}
 }
 
-// DesktopThemeStyle normalizes desktop.theme_style. Empty means the frontend
-// chooses the default style for the resolved desktop theme.
+// DesktopThemeStyle normalizes desktop.theme_style. Empty means the desktop
+// shell chooses Slate, the default appearance style.
 func (c *Config) DesktopThemeStyle() string {
 	return normalizeThemeStyle(c.Desktop.ThemeStyle)
 }
