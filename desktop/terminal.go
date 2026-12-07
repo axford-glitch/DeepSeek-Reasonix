@@ -30,6 +30,9 @@ const (
 	maxTerminalColumns       = 1000
 	maxTerminalRows          = 500
 	maxTerminalSnapshotBytes = 128 * 1024
+	// The welcome surface has no chat tab. Terminal sessions opened there are
+	// scoped to the default global workspace, not to a renderer-supplied path.
+	terminalDefaultSurfaceID = "default-workspace"
 )
 
 var (
@@ -248,7 +251,13 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	if tabID == "" {
 		tabID = activeID
 	}
-	if tabID == "" || tabID != activeID {
+	// No project or session is open yet. The default workspace is still a
+	// real directory, and the terminal icon on that surface has to land there.
+	if tabID == "" {
+		a.mu.RUnlock()
+		return a.defaultTerminalTarget()
+	}
+	if tabID != activeID {
 		a.mu.RUnlock()
 		return terminalTarget{}, errTerminalStaleTab
 	}
@@ -280,7 +289,39 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	}, nil
 }
 
+func (a *App) defaultTerminalTarget() (terminalTarget, error) {
+	root, err := ensureGlobalWorkspaceRoot()
+	if err != nil {
+		return terminalTarget{}, err
+	}
+	base, err := canonicalDirectory(root)
+	if err != nil {
+		return terminalTarget{}, fmt.Errorf("resolve terminal workspace: %w", err)
+	}
+	return terminalTarget{
+		tabID:         terminalDefaultSurfaceID,
+		workspaceRoot: base,
+		workspaceKey:  terminalDefaultSurfaceID + "\x00" + filepath.Clean(base),
+	}, nil
+}
+
 func (a *App) revalidateTerminalTarget(target terminalTarget, requireWritable bool) error {
+	if target.tabID == terminalDefaultSurfaceID {
+		a.mu.RLock()
+		activeID := a.activeTabID
+		a.mu.RUnlock()
+		if activeID != "" {
+			return errTerminalStaleTab
+		}
+		current, err := a.defaultTerminalTarget()
+		if err != nil {
+			return err
+		}
+		if current.workspaceRoot != target.workspaceRoot || current.workspaceKey != target.workspaceKey {
+			return errTerminalStaleTab
+		}
+		return nil
+	}
 	a.mu.RLock()
 	tab := a.tabByIDLocked(target.tabID)
 	valid := tab != nil && a.activeTabID == target.tabID

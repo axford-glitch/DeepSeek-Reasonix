@@ -45,11 +45,10 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   error: null,
   activeSessionId: null,
   async syncWorkspace(tabId, force = false) {
+    // An empty id is the welcome surface: no project tab exists yet, and the
+    // backend resolves that to the default workspace. Clearing the store here
+    // left the panel on "Loading terminal…" forever.
     const normalizedTabId = tabId.trim();
-    if (!normalizedTabId) {
-      set({ tabId: "", workspace: null, activeSessionId: null, loading: false, error: null });
-      return null;
-    }
     if (!force && inFlight?.tabId === normalizedTabId) return inFlight.promise;
     const previous = get();
     // A background refresh for the same tab should not tear down a painted

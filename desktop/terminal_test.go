@@ -151,6 +151,74 @@ func TestTerminalTargetRejectsStaleAndReadOnlyTabs(t *testing.T) {
 	}
 }
 
+func TestTerminalUsesDefaultWorkspaceWithoutATab(t *testing.T) {
+	t.Setenv("REASONIX_HOME", t.TempDir())
+	app := NewApp()
+	if app.terminals == nil {
+		t.Fatal("terminal manager missing")
+	}
+	app.terminals.start = func(terminalStartSpec) (terminalProcess, error) {
+		return newFakeTerminalProcess(), nil
+	}
+
+	view, err := app.TerminalWorkspaceForTab("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !view.Available || view.ReadOnly || view.Reason != "" {
+		t.Fatalf("default workspace view = %+v", view)
+	}
+	root, err := ensureGlobalWorkspaceRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := canonicalDirectory(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := app.terminalTargetForTab("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.tabID != terminalDefaultSurfaceID || target.workspaceRoot != base {
+		t.Fatalf("default target = %+v, want %s at %s", target, terminalDefaultSurfaceID, base)
+	}
+
+	session, err := app.CreateTerminalForTab("", ".", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.ID == "" || !session.Running {
+		t.Fatalf("default session = %+v", session)
+	}
+	listed, err := app.TerminalWorkspaceForTab("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Sessions) != 1 || listed.Sessions[0].ID != session.ID {
+		t.Fatalf("default sessions = %+v", listed.Sessions)
+	}
+	if err := app.CloseTerminalForTab("", session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.TerminalWorkspaceForTab("stale"); !errors.Is(err, errTerminalStaleTab) {
+		t.Fatalf("foreign tab error = %v", err)
+	}
+
+	project := t.TempDir()
+	tab := &WorkspaceTab{ID: "active", Scope: "project", WorkspaceRoot: project, ReadOnly: true}
+	app.tabs[tab.ID] = tab
+	app.tabOrder = []string{tab.ID}
+	app.activeTabID = tab.ID
+	followed, err := app.TerminalWorkspaceForTab("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !followed.ReadOnly {
+		t.Fatal("empty tab id stopped following the active project tab")
+	}
+}
+
 func TestTerminalTargetScopesSessionsToTheChatTab(t *testing.T) {
 	app := NewApp()
 	root := t.TempDir()
