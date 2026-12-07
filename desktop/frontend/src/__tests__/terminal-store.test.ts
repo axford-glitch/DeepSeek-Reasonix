@@ -67,6 +67,24 @@ process.stdout.write("PASS stale responses and first-ready deduplication\n");
 
 resetTerminalStoreForTests();
 calls = 0;
+const defaultWorkspaceRequest = useTerminalStore.getState().syncWorkspace("");
+await Promise.resolve();
+if (calls !== 1) throw new Error(`empty tab did not request the default workspace: ${calls}`);
+if (useTerminalStore.getState().loading !== true) throw new Error("default workspace request did not stay loading");
+pending.get("")?.({
+  available: true,
+  readOnly: false,
+  sessions: [],
+  shells: [{ id: "default", label: "Default shell" }],
+});
+await defaultWorkspaceRequest;
+if (useTerminalStore.getState().tabId !== "" || useTerminalStore.getState().workspace?.available !== true || useTerminalStore.getState().loading) {
+  throw new Error(`default workspace did not settle: ${JSON.stringify(useTerminalStore.getState().workspace)} loading=${useTerminalStore.getState().loading}`);
+}
+process.stdout.write("PASS empty tab loads the default workspace\n");
+
+resetTerminalStoreForTests();
+calls = 0;
 createPending.length = 0;
 const firstOpenCreate = useTerminalStore.getState().createSession("first-open");
 await Promise.resolve();

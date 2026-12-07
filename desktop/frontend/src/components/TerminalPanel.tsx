@@ -195,7 +195,7 @@ export function TerminalPanel({
           </button>
         </div>
       ) : !workspace ? (
-        <div className="terminal-empty"><AlertTriangle size={18} /><strong>{t("terminal.loading")}</strong></div>
+        <div className="terminal-empty"><span className="terminal-empty__spinner" />{t("terminal.loading")}</div>
       ) : !workspace.available || terminalReadOnly ? (
         <div className="terminal-empty"><AlertTriangle size={18} /><strong>{workspace.reason || t("terminal.readOnly")}</strong></div>
       ) : (

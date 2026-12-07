@@ -30,6 +30,9 @@ const (
 	maxTerminalColumns       = 1000
 	maxTerminalRows          = 500
 	maxTerminalSnapshotBytes = 128 * 1024
+	// The welcome surface has no chat tab. Terminal sessions opened there are
+	// scoped to the default global workspace, not to a renderer-supplied path.
+	terminalDefaultSurfaceID = "default-workspace"
 )
 
 var (
@@ -248,7 +251,16 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	if tabID == "" {
 		tabID = activeID
 	}
-	if tabID == "" || tabID != activeID {
+	// No project or session is open yet. The default workspace is still a
+	// real directory, and the terminal icon on that surface has to land there.
+	// Reopen and retire share this lock with the active-tab read so one side
+	// cannot clear the other's gate after it has already decided.
+	if tabID == "" {
+		a.noteWelcomeTerminalSurfaceLocked()
+		a.mu.RUnlock()
+		return a.defaultTerminalTarget()
+	}
+	if tabID != activeID {
 		a.mu.RUnlock()
 		return terminalTarget{}, errTerminalStaleTab
 	}
@@ -259,7 +271,13 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	}
 	root := tab.WorkspaceRoot
 	readOnly := terminalReadOnlyForTab(tab)
+	// Retire before directory resolution. A later canonicalDirectory failure
+	// must not leave welcome shells running under an id no tab close detaches.
+	retired := a.retireDefaultTerminalSurfaceLocked()
 	a.mu.RUnlock()
+	if a.terminals != nil {
+		a.terminals.closeSessions(retired)
+	}
 
 	if requireWritable && readOnly {
 		return terminalTarget{}, readOnlyChannelErr()
@@ -280,7 +298,59 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	}, nil
 }
 
+// noteWelcomeTerminalSurfaceLocked reopens the welcome terminal gate. The
+// caller holds a.mu and has observed that no chat tab is active.
+func (a *App) noteWelcomeTerminalSurfaceLocked() {
+	if a.activeTabID != "" || a.terminals == nil {
+		return
+	}
+	a.terminals.reopenForTab(terminalDefaultSurfaceID)
+}
+
+// retireDefaultTerminalSurfaceLocked detaches welcome shells. The caller holds
+// a.mu and has observed that a chat tab is active. Process closes happen after
+// that lock is released.
+func (a *App) retireDefaultTerminalSurfaceLocked() []*terminalSession {
+	if a.activeTabID == "" || a.terminals == nil {
+		return nil
+	}
+	return a.terminals.detachDefaultSurfaceLocked()
+}
+
+func (a *App) defaultTerminalTarget() (terminalTarget, error) {
+	root, err := ensureGlobalWorkspaceRoot()
+	if err != nil {
+		return terminalTarget{}, err
+	}
+	base, err := canonicalDirectory(root)
+	if err != nil {
+		return terminalTarget{}, fmt.Errorf("resolve terminal workspace: %w", err)
+	}
+	return terminalTarget{
+		tabID:         terminalDefaultSurfaceID,
+		workspaceRoot: base,
+		workspaceKey:  terminalDefaultSurfaceID + "\x00" + filepath.Clean(base),
+	}, nil
+}
+
 func (a *App) revalidateTerminalTarget(target terminalTarget, requireWritable bool) error {
+	if target.tabID == terminalDefaultSurfaceID {
+		a.mu.RLock()
+		if a.activeTabID != "" {
+			a.mu.RUnlock()
+			return errTerminalStaleTab
+		}
+		a.noteWelcomeTerminalSurfaceLocked()
+		a.mu.RUnlock()
+		current, err := a.defaultTerminalTarget()
+		if err != nil {
+			return err
+		}
+		if current.workspaceRoot != target.workspaceRoot || current.workspaceKey != target.workspaceKey {
+			return errTerminalStaleTab
+		}
+		return nil
+	}
 	a.mu.RLock()
 	tab := a.tabByIDLocked(target.tabID)
 	valid := tab != nil && a.activeTabID == target.tabID
@@ -696,6 +766,24 @@ func (m *terminalManager) closeForTab(tabID string) {
 	m.closeSessions(m.detachForTab(tabID))
 }
 
+// detachDefaultSurfaceLocked retires welcome-surface shells once. The caller
+// holds a.mu so the retire cannot race a welcome reopen. A second call is a
+// no-op so workspace polling does not wait on processes that are already gone.
+func (m *terminalManager) detachDefaultSurfaceLocked() []*terminalSession {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return nil
+	}
+	if _, retired := m.closedTabIDs[terminalDefaultSurfaceID]; retired {
+		return nil
+	}
+	return m.detachForTabLocked(terminalDefaultSurfaceID)
+}
+
 // detachForTab closes the creation gate and removes every registered session
 // without waiting on process I/O. Callers can use it while serializing an App
 // capability transition, then close the returned processes after releasing
@@ -709,6 +797,12 @@ func (m *terminalManager) detachForTab(tabID string) []*terminalSession {
 		return nil
 	}
 	m.mu.Lock()
+	sessions := m.detachForTabLocked(tabID)
+	m.mu.Unlock()
+	return sessions
+}
+
+func (m *terminalManager) detachForTabLocked(tabID string) []*terminalSession {
 	m.closedTabIDs[tabID] = struct{}{}
 	m.tabGeneration[tabID]++
 	sessions := make([]*terminalSession, 0)
@@ -719,7 +813,6 @@ func (m *terminalManager) detachForTab(tabID string) []*terminalSession {
 		m.removeSessionLocked(session)
 		sessions = append(sessions, session)
 	}
-	m.mu.Unlock()
 	return sessions
 }
 
