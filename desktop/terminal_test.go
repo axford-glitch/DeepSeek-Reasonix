@@ -219,6 +219,46 @@ func TestTerminalUsesDefaultWorkspaceWithoutATab(t *testing.T) {
 	}
 }
 
+func TestWelcomeTerminalStopsWhenATabBecomesActive(t *testing.T) {
+	t.Setenv("REASONIX_HOME", t.TempDir())
+	app := NewApp()
+	var proc *fakeTerminalProcess
+	app.terminals.start = func(terminalStartSpec) (terminalProcess, error) {
+		proc = newFakeTerminalProcess()
+		return proc, nil
+	}
+	if _, err := app.CreateTerminalForTab("", ".", "default"); err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	tab := &WorkspaceTab{ID: "active", Scope: "project", WorkspaceRoot: project}
+	app.tabs[tab.ID] = tab
+	app.tabOrder = []string{tab.ID}
+	app.activeTabID = tab.ID
+	if _, err := app.TerminalWorkspaceForTab(""); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-proc.closed:
+	case <-time.After(time.Second):
+		t.Fatal("welcome shell kept running after a project tab became active")
+	}
+	if _, err := app.TerminalWorkspaceForTab(""); err != nil {
+		t.Fatal(err)
+	}
+
+	app.activeTabID = ""
+	delete(app.tabs, tab.ID)
+	app.tabOrder = nil
+	again, err := app.CreateTerminalForTab("", ".", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.ID == "" || !again.Running {
+		t.Fatalf("welcome terminal did not reopen: %+v", again)
+	}
+}
+
 func TestTerminalTargetScopesSessionsToTheChatTab(t *testing.T) {
 	app := NewApp()
 	root := t.TempDir()

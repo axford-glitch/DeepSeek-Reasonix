@@ -281,6 +281,14 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	if err != nil {
 		return terminalTarget{}, fmt.Errorf("resolve terminal workspace: %w", err)
 	}
+	a.mu.RLock()
+	stillActive := a.activeTabID == tabID
+	a.mu.RUnlock()
+	if stillActive {
+		// The welcome surface is gone. Its shells are keyed by a synthetic id
+		// that no later tab close will detach, so retire them with the surface.
+		a.releaseDefaultTerminalSurface()
+	}
 	return terminalTarget{
 		tabID:         tabID,
 		workspaceRoot: base,
@@ -289,7 +297,17 @@ func (a *App) terminalTargetForTab(tabID string, requireWritable bool) (terminal
 	}, nil
 }
 
+func (a *App) releaseDefaultTerminalSurface() {
+	if a.terminals == nil {
+		return
+	}
+	a.terminals.closeSessions(a.terminals.detachDefaultSurface())
+}
+
 func (a *App) defaultTerminalTarget() (terminalTarget, error) {
+	if a.terminals != nil {
+		a.terminals.reopenForTab(terminalDefaultSurfaceID)
+	}
 	root, err := ensureGlobalWorkspaceRoot()
 	if err != nil {
 		return terminalTarget{}, err
@@ -735,6 +753,25 @@ func (m *terminalManager) closeTerminal(workspaceKey, sessionID string) error {
 
 func (m *terminalManager) closeForTab(tabID string) {
 	m.closeSessions(m.detachForTab(tabID))
+}
+
+// detachDefaultSurface retires welcome-surface shells once. A second call is a
+// no-op so workspace polling does not wait on processes that are already gone.
+func (m *terminalManager) detachDefaultSurface() []*terminalSession {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return nil
+	}
+	if _, retired := m.closedTabIDs[terminalDefaultSurfaceID]; retired {
+		m.mu.Unlock()
+		return nil
+	}
+	m.mu.Unlock()
+	return m.detachForTab(terminalDefaultSurfaceID)
 }
 
 // detachForTab closes the creation gate and removes every registered session
