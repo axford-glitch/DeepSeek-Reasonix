@@ -110,7 +110,7 @@ func RenderTOMLForScope(c *Config, scope RenderScope) string {
 		if style := c.DesktopThemeStyle(); style != "" {
 			fmt.Fprintf(&b, "theme_style = %q   # desktop accent palette\n", style)
 		} else {
-			b.WriteString("# theme_style = \"graphite\"   # graphite|aurora|slate|carbon|nocturne|amber and legacy aliases\n")
+			b.WriteString("# theme_style = \"slate\"   # graphite|aurora|slate|carbon|nocturne|amber and legacy aliases\n")
 		}
 		if opener := c.DesktopExternalOpener(); opener != "" {
 			fmt.Fprintf(&b, "external_opener = %q   # desktop Open control: installed application id\n", opener)

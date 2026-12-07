@@ -1889,7 +1889,7 @@ function makeMockApp(): MockAppBindings {
     desktopLanguage: "",
     desktopCurrency: "",
     desktopTheme: "auto",
-    desktopThemeStyle: "graphite",
+    desktopThemeStyle: "slate",
     desktopTerminalTheme: "auto",
     conversationWidth: "standard",
     closeBehavior: "background",

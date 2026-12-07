@@ -504,7 +504,7 @@
    Order: default-dark block, then forced-light override, then prefers-light
    override (for auto / no data-theme). */
 
-/* ---- Graphite — paper, hairline borders, orange accent (desktop default). ---- */
+/* ---- Graphite — paper, hairline borders, orange accent. ---- */
 :root[data-theme-style="graphite"] {
   --stage: #08090c;
   --surface: #15161a;

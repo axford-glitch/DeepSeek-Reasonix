@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Copy, Images, LockKeyhole, Minus, Plus, RotateCcw } from "lucide-react";
 import { app } from "../lib/bridge";
 import { useT, type DictKey } from "../lib/i18n";
-import { THEME_STYLES, type Theme, type ThemeStyle, isThemeStyle } from "../lib/theme";
+import { DEFAULT_THEME_STYLE, THEME_STYLES, type Theme, type ThemeStyle, isThemeStyle } from "../lib/theme";
 import type { TerminalThemePreference } from "../lib/terminalTheme";
 import type { ConversationWidth } from "../lib/conversationWidth";
 import { TEXT_SIZES, type TextSize } from "../lib/textSize";
@@ -182,7 +182,7 @@ export function AppearanceOverview({
 
   const pack = experience?.activePack ?? null;
   const baseStyle = (isThemeStyle(experience?.baseStyle) ? experience!.baseStyle : themeStyle) as ThemeStyle;
-  const styleNameKey = STYLE_NAME_KEY[baseStyle] || STYLE_NAME_KEY.graphite;
+  const styleNameKey = STYLE_NAME_KEY[baseStyle] || STYLE_NAME_KEY[DEFAULT_THEME_STYLE];
 
   const currentTitle = pack
     ? pack.nameKey
@@ -232,7 +232,7 @@ export function AppearanceOverview({
     try {
       const exp = await disableThemePack();
       setExperience(exp);
-      onThemeStyle(isThemeStyle(exp.baseStyle) ? exp.baseStyle : "graphite");
+      onThemeStyle(isThemeStyle(exp.baseStyle) ? exp.baseStyle : DEFAULT_THEME_STYLE);
       showToast(t("settings.themeGallery.disabled"), "info");
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err), "error");

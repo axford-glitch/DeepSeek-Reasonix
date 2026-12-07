@@ -85,7 +85,7 @@ import {
   shortcutDefinitions,
   type ShortcutAction,
 } from "../lib/keyboardShortcuts";
-import type { BotAccessView, BotAllowlistView, BotConnectionDiagnostic, BotConnectionView, BotInstallStartResult, BotRouteView, BotSettingsView, HookConfigView, HooksSettingsView, NetworkView, ProviderModelCapabilityView, ProviderModelCatalogUpdate, ProviderPresetView, ProviderView, SettingsTab, SettingsView } from "../lib/types";
+import type { BotAccessView, BotAllowlistView, BotConnectionDiagnostic, BotConnectionView, BotInstallStartResult, BotRouteView, BotSettingsView, ProviderModelCapabilityView, ProviderModelCatalogUpdate, ProviderPresetView, ProviderView, SettingsTab, SettingsView } from "../lib/types";
 import { AppearanceOverview } from "./AppearanceOverview";
 import { applyConfiguredBaseAppearance, setBaseAppearance } from "../lib/themePack";
 import { InlineConfirmButton } from "./InlineConfirmButton";
@@ -111,11 +111,17 @@ const SkillsSettingsPage = lazy(() => import("./CapabilitiesPanel").then((module
 const PluginsSettingsPage = lazy(() => import("./CapabilitiesPanel").then((module) => ({ default: module.PluginsSettingsPage })));
 const MemorySettingsPage = lazy(() => import("./MemoryPanel").then((module) => ({ default: module.MemorySettingsPage })));
 const SubagentsSettingsPage = lazy(() => import("./SubagentsPanel").then((module) => ({ default: module.SubagentsSettingsPage })));
-const DiagnosticsSettingsPage = lazy(() => import("./DiagnosticsSettingsPage").then((module) => ({ default: module.DiagnosticsSettingsPage })));
 const StorageSettingsPage = lazy(() => import("./StorageSettingsPage").then((module) => ({ default: module.StorageSettingsPage })));
 const BrowserControlSettingsPage = lazy(() => import("./BrowserControlSettingsPage").then((module) => ({ default: module.BrowserControlSettingsPage })));
 const UsageStatsPanel = lazy(() => import("./UsageStatsPanel").then((module) => ({ default: module.UsageStatsPanel })));
 const QRCodeSVG = lazy(() => import("qrcode.react").then((module) => ({ default: module.QRCodeSVG })));
+
+const HIDDEN_SETTINGS_TABS = new Set<SettingsTab>(["hooks", "diagnostics", "shortcuts", "network"]);
+
+function visibleSettingsTab(tab: SettingsTab | undefined): SettingsTab {
+  if (!tab || HIDDEN_SETTINGS_TABS.has(tab)) return "general";
+  return tab;
+}
 
 // SettingsPanel owns a full-window settings page while the workspace stays mounted.
 export function SettingsPanel({
@@ -161,7 +167,7 @@ export function SettingsPanel({
   const [monoFontFamily, setMonoFontFamilyState] = useState<MonoFontFamily>(getMonoFontFamily());
   const [customFontName, setCustomFontNameState] = useState<string>(getCustomFontName());
   const [customMonoFontName, setCustomMonoFontNameState] = useState<string>(getCustomMonoFontName());
-  const [tab, setTab] = useState<SettingsTab>(initialTab ?? "general");
+  const [tab, setTab] = useState<SettingsTab>(visibleSettingsTab(initialTab));
   const settingsContentRef = useRef<HTMLElement>(null);
   const pendingSubagentCommandRef = useRef<string | null>(null);
   const requestClose = useCallback(() => {
@@ -227,7 +233,7 @@ export function SettingsPanel({
     return () => window.clearInterval(timer);
   }, [modelApplication?.application, refreshModelApplication]);
   useEffect(() => {
-    if (initialTab) setTab(initialTab);
+    if (initialTab) setTab(visibleSettingsTab(initialTab));
   }, [initialTab]);
   useEffect(() => {
     if (initialFocus?.target === "model-access") setTab("providers");
@@ -387,10 +393,14 @@ export function SettingsPanel({
     }
   }, [t]);
 
-  const selectTab = (next: SettingsTab) => { setTab(next); onNavigate?.(next); };
+  const selectTab = (next: SettingsTab) => {
+    const visible = visibleSettingsTab(next);
+    setTab(visible);
+    onNavigate?.(visible);
+  };
 
   // These pages need SettingsView; capability pages load their own data.
-  const needsSettings = tab === "general" || tab === "models" || tab === "providers" || tab === "model-stats" || tab === "bots" || tab === "subagents" || tab === "network" || tab === "permissions" || tab === "sandbox" || tab === "appearance" || tab === "updates";
+  const needsSettings = tab === "general" || tab === "models" || tab === "providers" || tab === "model-stats" || tab === "bots" || tab === "subagents" || tab === "permissions" || tab === "sandbox" || tab === "appearance" || tab === "updates";
   const lazySettingsPageFallback = <div className="empty">{t("settings.loading")}</div>;
   const settingsNavigationItems = useMemo(() => SETTINGS_NAV_TABS.map((id) => ({
     id,
@@ -441,12 +451,8 @@ export function SettingsPanel({
                 }} /></Suspense></SettingsPageShell>}
                 {tab === "plugins" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><Suspense fallback={lazySettingsPageFallback}><PluginsSettingsPage /></Suspense></SettingsPageShell>}
                 {tab === "memory" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><Suspense fallback={lazySettingsPageFallback}><MemorySettingsPage /></Suspense></SettingsPageShell>}
-                {tab === "hooks" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><HooksSection onChanged={onChanged} /></SettingsPageShell>}
-                {tab === "diagnostics" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><Suspense fallback={lazySettingsPageFallback}><DiagnosticsSettingsPage onNavigate={selectTab} /></Suspense></SettingsPageShell>}
-                {tab === "shortcuts" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><ShortcutsSection /></SettingsPageShell>}
                 {tab === "permissions" && s && <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}><PermissionsSection s={s} busy={busy} apply={apply} /></SettingsPageShell>}
                 {tab === "sandbox" && s && <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}><SandboxSection s={s} busy={busy} apply={apply} windows={desktopPlatform === "windows"} /></SettingsPageShell>}
-                {tab === "network" && s && <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}><NetworkSection s={s} busy={busy} apply={apply} /></SettingsPageShell>}
                 {tab === "appearance" && s && (
                   <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}>
                     <AppearanceOverview
@@ -888,7 +894,6 @@ const COMPACT_RATIO_PRESETS = [
 ] as const;
 const REASONING_PROTOCOLS: readonly string[] = ["", "deepseek", "glm", "kimi-k3", "openai", "none"];
 const THINKING_MODES: readonly string[] = ["", "enabled", "disabled", "adaptive"];
-const PROXY_TYPES = ["http", "https", "socks5", "socks5h"] as const;
 const LANGUAGE_PREFS: LangPref[] = ["", "zh", "en"];
 const TOOL_APPROVAL_MODES = ["read-only", "workspace-write", "danger-full-access"] as const;
 const BOT_TOOL_APPROVAL_MODES = ["", "read-only", "workspace-write", "danger-full-access"] as const;
@@ -907,10 +912,6 @@ function normalizeProxyMode(mode: string): ProxyMode {
     default:
       return "auto";
   }
-}
-
-function normalizeNetworkView(network: NetworkView): NetworkView {
-  return { ...network, proxyMode: normalizeProxyMode(network.proxyMode) };
 }
 
 function normalizeReasoningProtocol(protocol: string | undefined): string {
@@ -1888,119 +1889,6 @@ function GenMusicSelect({
       )}
 
     </div>
-  );
-}
-
-function NetworkSection({ s, busy, apply }: SectionProps) {
-  const t = useT();
-  const savedNetwork = normalizeNetworkView(s.network);
-  const [draft, setDraft] = useState<NetworkView>(savedNetwork);
-  useEffect(() => setDraft(normalizeNetworkView(s.network)), [s.network]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(savedNetwork);
-  const setProxy = (next: Partial<NetworkView["proxy"]>) => {
-    setDraft({ ...draft, proxy: { ...draft.proxy, ...next } });
-  };
-
-  return (
-    <SettingsSection
-      title={t("settings.tab.network")}
-
-    >
-      <SettingsField label={t("settings.proxyMode")}>
-        <SettingsOptions layout="field" className="set-seg">
-          {PROXY_MODES.map((mode) => (
-            <button
-              key={mode}
-              className={`set-seg__btn${draft.proxyMode === mode ? " set-seg__btn--on" : ""}`}
-              disabled={busy}
-              onClick={() => setDraft({ ...draft, proxyMode: mode })}
-            >
-              {proxyModeLabel(mode, t)}
-            </button>
-          ))}
-        </SettingsOptions>
-      </SettingsField>
-
-      {draft.proxyMode === "custom" && (
-        <>
-          <SettingsField label={t("settings.proxyType")}>
-            <SettingsOptions layout="field" className="set-seg">
-              {PROXY_TYPES.map((typ) => (
-                <button
-                  key={typ}
-                  className={`set-seg__btn${draft.proxy.type === typ ? " set-seg__btn--on" : ""}`}
-                  disabled={busy}
-                  onClick={() => setProxy({ type: typ })}
-                >
-                  {typ.toUpperCase()}
-                </button>
-              ))}
-            </SettingsOptions>
-          </SettingsField>
-          <SettingsField label={t("settings.proxyServer")}>
-            <div className="settings-inline-controls">
-            <input
-              className="mem-input set-grow"
-              placeholder="127.0.0.1"
-              value={draft.proxy.server}
-              disabled={busy || !!draft.proxyUrl.trim()}
-              onChange={(e) => setProxy({ server: e.target.value })}
-            />
-            <label className="set-label">{t("settings.proxyPort")}</label>
-            <input
-              className="mem-input set-narrow"
-              placeholder="7890"
-              value={draft.proxy.port ? String(draft.proxy.port) : ""}
-              disabled={busy || !!draft.proxyUrl.trim()}
-              inputMode="numeric"
-              onChange={(e) => setProxy({ port: Number(e.target.value) || 0 })}
-            />
-            </div>
-          </SettingsField>
-          <SettingsField label={t("settings.proxyUsername")}>
-            <div className="settings-inline-controls">
-            <input
-              className="mem-input set-grow"
-              value={draft.proxy.username}
-              disabled={busy || !!draft.proxyUrl.trim()}
-              onChange={(e) => setProxy({ username: e.target.value })}
-            />
-            <label className="set-label">{t("settings.proxyPassword")}</label>
-            <input
-              className="mem-input set-grow"
-              type="password"
-              value={draft.proxy.password}
-              disabled={busy || !!draft.proxyUrl.trim()}
-              onChange={(e) => setProxy({ password: e.target.value })}
-            />
-            </div>
-          </SettingsField>
-          <SettingsField label={t("settings.proxyUrl")} hint={t("settings.proxyUrlHint")}>
-              <input
-                className="mem-input set-grow"
-                placeholder="socks5://127.0.0.1:7890"
-                value={draft.proxyUrl}
-                disabled={busy}
-                onChange={(e) => setDraft({ ...draft, proxyUrl: e.target.value })}
-              />
-          </SettingsField>
-          <SettingsField label={t("settings.noProxy")}>
-            <input
-              className="mem-input set-grow"
-              placeholder="localhost,127.0.0.1,.local"
-              value={draft.noProxy}
-              disabled={busy}
-              onChange={(e) => setDraft({ ...draft, noProxy: e.target.value })}
-            />
-          </SettingsField>
-        </>
-      )}
-      <div className="settings-save-bar">
-        <span role="status">{t(dirty ? "settings.models.unsaved" : "settings.models.saved")}</span>
-        <button className="btn btn--small" disabled={busy || !dirty} onClick={() => setDraft(savedNetwork)}>{t("common.cancel")}</button>
-        <button className="btn btn--primary btn--small" disabled={busy || !dirty} onClick={() => void apply(() => app.SetNetwork(draft))}>{t("settings.saveNetwork")}</button>
-      </div>
-    </SettingsSection>
   );
 }
 
@@ -6559,306 +6447,6 @@ function PermissionsSection({ s, busy, apply }: SectionProps) {
       </div>
     </SettingsSection>
   );
-}
-
-type HookScope = "global" | "project";
-
-function HooksSection({ onChanged }: { onChanged: (settings?: SettingsView | null) => void }) {
-  const t = useT();
-  const [scope, setScope] = useState<HookScope>("global");
-  const [view, setView] = useState<HooksSettingsView | null>(null);
-  const [jsonText, setJsonText] = useState("");
-  const [jsonMessage, setJsonMessage] = useState<string | null>(null);
-  const [jsonError, setJsonError] = useState<string | null>(null);
-  const [pathMessage, setPathMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const load = useCallback(async (nextScope: HookScope) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const next = normalizeHooksSettingsView(await app.HooksSettings(nextScope), nextScope);
-      setView(next);
-      setJsonText(formatHooksJSON(next.hooks, next.events));
-      setJsonMessage(null);
-      setJsonError(null);
-      setPathMessage(null);
-    } catch (e) {
-      setErr(String((e as Error)?.message ?? e));
-      setView(null);
-      setJsonText("");
-      setJsonMessage(null);
-      setJsonError(null);
-      setPathMessage(null);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load(scope);
-  }, [load, scope]);
-
-  const parseHooksEditorJSON = (raw = jsonText): { hooks: HookConfigView[]; text: string } | null => {
-    try {
-      const hooks = parseHooksJSON(raw, view?.events ?? [], t);
-      const text = formatHooksJSON(hooks, view?.events ?? []);
-      setJsonText(text);
-      setJsonError(null);
-      return { hooks, text };
-    } catch (e) {
-      setJsonError(t("settings.hooksJsonInvalid", { error: String((e as Error)?.message ?? e) }));
-      setJsonMessage(null);
-      return null;
-    }
-  };
-  const copyHooksJSON = async () => {
-    const parsed = parseHooksEditorJSON();
-    if (!parsed) return;
-    try {
-      await navigator.clipboard?.writeText(parsed.text);
-      setJsonMessage(t("settings.hooksJsonCopied"));
-    } catch {
-      setJsonMessage(t("settings.hooksJsonClipboardUnavailable"));
-    }
-  };
-  const formatHooksEditorJSON = (raw = jsonText) => {
-    const parsed = parseHooksEditorJSON(raw);
-    if (parsed) setJsonMessage(t("settings.hooksJsonFormatted"));
-  };
-  const pasteHooksJSON = async () => {
-    try {
-      const raw = await navigator.clipboard?.readText();
-      if (!raw) throw new Error(t("settings.hooksJsonClipboardEmpty"));
-      setJsonText(raw);
-      formatHooksEditorJSON(raw);
-    } catch (e) {
-      setJsonError(t("settings.hooksJsonPasteFailed", { error: String((e as Error)?.message ?? e) }));
-      setJsonMessage(null);
-    }
-  };
-  const copyHooksPath = async () => {
-    const path = view?.path?.trim();
-    if (!path) {
-      setPathMessage(t("settings.hooksPathUnavailable"));
-      return;
-    }
-    try {
-      await navigator.clipboard?.writeText(path);
-      setPathMessage(t("settings.hooksPathCopied"));
-    } catch {
-      setPathMessage(t("settings.hooksJsonClipboardUnavailable"));
-    }
-  };
-  const approve = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await app.TrustProjectHooksForRoot(view?.projectRoot?.trim() ?? "");
-      await load(scope);
-      onChanged();
-    } catch (e) {
-      setErr(String((e as Error)?.message ?? e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const save = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const parsed = parseHooksEditorJSON();
-      if (!parsed) return;
-      await app.SaveHooksSettingsForRoot(scope, view?.projectRoot?.trim() ?? "", parsed.hooks);
-      await load(scope);
-      onChanged();
-    } catch (e) {
-      setErr(String((e as Error)?.message ?? e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      {err && <div className="banner banner--error"><ErrorMessage error={err} /></div>}
-      <SettingsSection title={t("settings.hooksScopeSection")} description={t("settings.hooksScopeHint")}>
-        <SettingsField label={t("settings.hooksScopeField")}>
-          <SettingsSelect name="hooks-scope" className="mem-select set-grow" value={scope} disabled={busy} onValueChange={(value) => setScope(value === "project" ? "project" : "global")}>
-            <option value="global">{t("settings.hooksGlobal")}</option>
-            <option value="project">{t("settings.hooksProject")}</option>
-          </SettingsSelect>
-        </SettingsField>
-        <SettingsField label={t("settings.hooksPath")} hint={scope === "project" ? t("settings.hooksPathProjectHint") : t("settings.hooksPathGlobalHint")}>
-          <div className="hooks-path-stack">
-            <div className={`hooks-path-display${view?.path ? "" : " hooks-path-display--empty"}`}>
-              <code className="hooks-path-display__value" title={view?.path || t("settings.hooksPathUnavailable")}>
-                {view?.path || t("settings.hooksPathUnavailable")}
-              </code>
-              <button className="btn btn--small" disabled={busy || !view?.path} onClick={() => void copyHooksPath()}>{t("settings.hooksPathCopy")}</button>
-            </div>
-            {pathMessage && <div className="hooks-path-display__message">{pathMessage}</div>}
-          </div>
-        </SettingsField>
-      </SettingsSection>
-
-      <SettingsSection
-        title={t("settings.hooks")}
-        description={scope === "project" ? t("settings.hooksProjectHint") : t("settings.hooksGlobalHint")}
-      >
-        {view && scope === "project" && !view.trusted && view.hooks.length > 0 && (
-          <div className="banner banner--warning" role="status">
-            <span>{t("settings.hooksAwaitingApproval")}</span>
-            <button className="btn btn--small" disabled={busy} onClick={() => void approve()}>{t("settings.hooksApprove")}</button>
-          </div>
-        )}
-        {view && (
-          <div className="hooks-json-panel">
-            <div className="hooks-json-panel__head">
-              <div>
-                <div className="set-rules__label">{t("settings.hooksJsonTitle")}</div>
-                <div className="set-rules__hint">{t("settings.hooksJsonHint")}</div>
-              </div>
-              <div className="hooks-json-panel__actions">
-                <button className="btn btn--small" disabled={busy} onClick={() => void copyHooksJSON()}>{t("settings.hooksJsonCopy")}</button>
-                <button className="btn btn--small" disabled={busy} onClick={() => void pasteHooksJSON()}>{t("settings.hooksJsonPaste")}</button>
-                <button className="btn btn--small" disabled={busy || !jsonText.trim()} onClick={() => formatHooksEditorJSON()}>{t("settings.hooksJsonApply")}</button>
-              </div>
-            </div>
-            <textarea
-              name="hooks-json"
-              className="mem-textarea hooks-json-panel__textarea"
-              value={jsonText}
-              disabled={busy}
-              spellCheck={false}
-              onChange={(e) => {
-                setJsonText(e.target.value);
-                setJsonMessage(null);
-                setJsonError(null);
-              }}
-            />
-            {jsonError && <div className="hooks-json-panel__message hooks-json-panel__message--error"><ErrorMessage error={jsonError} /></div>}
-            {jsonMessage && <div className="hooks-json-panel__message">{jsonMessage}</div>}
-          </div>
-        )}
-        {!view && <div className="empty">{t("settings.loading")}</div>}
-        <div className="settings-save-bar">
-          <span role="status">{t(view && jsonText !== formatHooksJSON(view.hooks, view.events) ? "settings.models.unsaved" : "settings.models.saved")}</span>
-          <button className="btn" disabled={busy || !view} onClick={() => { if (view) { setJsonText(formatHooksJSON(view.hooks, view.events)); setJsonError(null); setJsonMessage(null); } }}>{t("common.cancel")}</button>
-          <button className="btn btn--primary" disabled={busy || !view || jsonText === formatHooksJSON(view.hooks, view.events)} onClick={() => void save()}>{t("common.save")}</button>
-        </div>
-      </SettingsSection>
-    </>
-  );
-}
-
-function normalizeHooksSettingsView(view: HooksSettingsView, scope: HookScope): HooksSettingsView {
-  const events = asArray(view?.events).filter(Boolean);
-  return {
-    scope: view?.scope === "project" ? "project" : scope,
-    path: view?.path ?? "",
-    projectRoot: view?.projectRoot ?? "",
-    trusted: !!view?.trusted,
-    events,
-    hooks: asArray(view?.hooks).map(normalizeHookConfig).filter((h) => h.event),
-  };
-}
-
-function formatHooksJSON(hooks: HookConfigView[], eventOrder: string[]): string {
-  const grouped: Record<string, Array<Record<string, string | number>>> = {};
-  const events = new Set(eventOrder);
-  for (const hook of hooks.map(normalizeHookConfig).filter((h) => h.event)) {
-    events.add(hook.event);
-    const entry: Record<string, string | number> = { command: hook.command };
-    if (hook.match) entry.match = hook.match;
-    if (hook.description) entry.description = hook.description;
-    if ((hook.timeout ?? 0) > 0) entry.timeout = hook.timeout ?? 0;
-    if (hook.cwd) entry.cwd = hook.cwd;
-    (grouped[hook.event] ||= []).push(entry);
-  }
-  const ordered: typeof grouped = {};
-  for (const event of [...eventOrder, ...Array.from(events).sort()]) {
-    if (grouped[event]?.length && !ordered[event]) ordered[event] = grouped[event];
-  }
-  return JSON.stringify({ hooks: ordered }, null, 2);
-}
-
-function parseHooksJSON(raw: string, validEvents: string[], t: ReturnType<typeof useT>): HookConfigView[] {
-  const trimmed = raw.trim();
-  if (!trimmed) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch (e) {
-    throw new Error(String((e as Error)?.message ?? e));
-  }
-  if (Array.isArray(parsed)) {
-    return parsed.map((item) => normalizeHookConfig(parseHookArrayItem(item, validEvents, t))).filter((h) => h.event);
-  }
-  if (!parsed || typeof parsed !== "object") {
-    throw new Error(t("settings.hooksJsonExpectedObjectArray"));
-  }
-  const obj = parsed as Record<string, unknown>;
-  const hooksValue = obj.hooks && typeof obj.hooks === "object" && !Array.isArray(obj.hooks) ? obj.hooks : obj;
-  return flattenHooksMap(hooksValue as Record<string, unknown>, validEvents, t);
-}
-
-function parseHookArrayItem(item: unknown, validEvents: string[], t: ReturnType<typeof useT>): HookConfigView {
-  if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error(t("settings.hooksJsonItemObject"));
-  const obj = item as Record<string, unknown>;
-  const event = stringField(obj, "event") || "PreToolUse";
-  if (validEvents.length > 0 && !validEvents.includes(event)) throw new Error(t("settings.hooksJsonUnknownEvent", { event }));
-  return {
-    event,
-    match: stringField(obj, "match"),
-    command: stringField(obj, "command"),
-    description: stringField(obj, "description"),
-    timeout: numberField(obj, "timeout"),
-    cwd: stringField(obj, "cwd"),
-  };
-}
-
-function flattenHooksMap(hooks: Record<string, unknown>, validEvents: string[], t: ReturnType<typeof useT>): HookConfigView[] {
-  const valid = new Set(validEvents);
-  const out: HookConfigView[] = [];
-  for (const [event, value] of Object.entries(hooks)) {
-    if (valid.size > 0 && !valid.has(event)) throw new Error(t("settings.hooksJsonUnknownEvent", { event }));
-    const items = Array.isArray(value) ? value : [value];
-    for (const item of items) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error(t("settings.hooksJsonEventItemObject", { event }));
-      const obj = item as Record<string, unknown>;
-      out.push(normalizeHookConfig({
-        event,
-        match: stringField(obj, "match"),
-        command: stringField(obj, "command"),
-        description: stringField(obj, "description"),
-        timeout: numberField(obj, "timeout"),
-        cwd: stringField(obj, "cwd"),
-      }));
-    }
-  }
-  return out.filter((h) => h.event);
-}
-
-function stringField(obj: Record<string, unknown>, key: string): string {
-  const value = obj[key];
-  return typeof value === "string" ? value : "";
-}
-
-function numberField(obj: Record<string, unknown>, key: string): number {
-  const value = obj[key];
-  return typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : 0;
-}
-
-function normalizeHookConfig(h: HookConfigView): HookConfigView {
-  return {
-    event: h.event || "PreToolUse",
-    match: h.match ?? "",
-    command: h.command ?? "",
-    description: h.description ?? "",
-    timeout: h.timeout && h.timeout > 0 ? Math.floor(h.timeout) : 0,
-    cwd: h.cwd ?? "",
-  };
 }
 
 function SandboxSection({ s, busy, apply, windows }: SectionProps & { windows: boolean }) {

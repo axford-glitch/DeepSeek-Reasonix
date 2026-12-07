@@ -127,6 +127,22 @@ func TestDisableThemePackKeepsBaseStyle(t *testing.T) {
 	}
 }
 
+func TestDefaultThemeExperienceIsSlate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("REASONIX_HOME", home)
+	app := NewApp()
+	exp, err := app.GetThemeExperience()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exp.BaseStyle != "slate" || exp.EffectiveStyle != "slate" {
+		t.Fatalf("base/effective = %q/%q, want slate", exp.BaseStyle, exp.EffectiveStyle)
+	}
+	if exp.ActiveThemeID != "" || exp.ActivePack != nil {
+		t.Fatalf("fresh appearance should not activate a pack, got %+v", exp)
+	}
+}
+
 func TestRestoreGraphiteAppearance(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)

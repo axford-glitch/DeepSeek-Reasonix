@@ -35,7 +35,7 @@ const LEGACY_STYLE_MAP: Record<string, ThemeStyle> = {
   glacier: "slate",
 };
 
-const DEFAULT_THEME_STYLE: ThemeStyle = "graphite";
+export const DEFAULT_THEME_STYLE: ThemeStyle = "slate";
 const DEFAULT_THEME: Theme = "auto";
 
 const THEME_KEY = "reasonix-theme";
@@ -208,10 +208,10 @@ function syncNativeWindowBackground(theme: Theme): void {
   const host = desktopHost();
   if (host.kind === "none") return;
   if (getResolvedTheme(theme) === "light") {
-    // Light shell: matches graphite --bg (#f4f3ef).
-    host.native.setWindowBackground(244, 243, 239, 255);
+    // Light shell: matches slate --bg (#f5f6f9).
+    host.native.setWindowBackground(245, 246, 249, 255);
   } else {
-    // Dark shell: matches :root --bg (#090a0c).
-    host.native.setWindowBackground(9, 10, 12, 255);
+    // Dark shell: matches slate --bg (#0d0f12).
+    host.native.setWindowBackground(13, 15, 18, 255);
   }
 }
