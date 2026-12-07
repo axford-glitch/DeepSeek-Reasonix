@@ -259,6 +259,35 @@ func TestWelcomeTerminalStopsWhenATabBecomesActive(t *testing.T) {
 	}
 }
 
+func TestWelcomeTerminalStopsWhenActiveTabCannotResolve(t *testing.T) {
+	t.Setenv("REASONIX_HOME", t.TempDir())
+	app := NewApp()
+	var proc *fakeTerminalProcess
+	app.terminals.start = func(terminalStartSpec) (terminalProcess, error) {
+		proc = newFakeTerminalProcess()
+		return proc, nil
+	}
+	if _, err := app.CreateTerminalForTab("", ".", "default"); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tab := &WorkspaceTab{ID: "active", Scope: "project", WorkspaceRoot: file}
+	app.tabs[tab.ID] = tab
+	app.tabOrder = []string{tab.ID}
+	app.activeTabID = tab.ID
+	if _, err := app.TerminalWorkspaceForTab(""); err == nil {
+		t.Fatal("expected resolve error for a file workspace")
+	}
+	select {
+	case <-proc.closed:
+	case <-time.After(time.Second):
+		t.Fatal("welcome shell kept running after the active tab failed to resolve")
+	}
+}
+
 func TestTerminalTargetScopesSessionsToTheChatTab(t *testing.T) {
 	app := NewApp()
 	root := t.TempDir()
